@@ -1,0 +1,77 @@
+// Simple 3DS homebrew example
+// Tap the blue box to increase a variable called score.
+
+#include <3ds.h>
+#include <stdio.h>
+
+static void drawBox(int x, int y, int w, int h, u32 color)
+{
+    u8* fb = (u8*)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
+    int pitch = 240 * 3;
+
+    for (int yy = y; yy < y + h; ++yy) {
+        for (int xx = x; xx < x + w; ++xx) {
+            if (xx >= 0 && xx < 400 && yy >= 0 && yy < 240) {
+                int offset = (yy * pitch) + (xx * 3);
+                fb[offset + 0] = (color >> 16) & 0xFF;
+                fb[offset + 1] = (color >> 8) & 0xFF;
+                fb[offset + 2] = color & 0xFF;
+            }
+        }
+    }
+}
+
+int main(void)
+{
+    gfxInitDefault();
+    consoleInit(GFX_TOP, NULL);
+
+    int score = 0;
+    int objectX = 120;
+    int objectY = 80;
+    int objectW = 80;
+    int objectH = 40;
+    bool objectPressed = false;
+
+    while (aptMainLoop()) {
+        hidScanInput();
+        u32 down = hidKeysDown();
+        touchPosition touch;
+        hidTouchRead(&touch);
+
+        if (down & KEY_START) {
+            break;
+        }
+
+        if (down & KEY_TOUCH) {
+            if (touch.px >= objectX && touch.px <= objectX + objectW &&
+                touch.py >= objectY && touch.py <= objectY + objectH) {
+                score++;
+                objectPressed = true;
+            }
+        } else {
+            objectPressed = false;
+        }
+
+        // Clear the screen with black
+        u32* fb = (u32*)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL);
+        for (int i = 0; i < 400 * 240; ++i) {
+            fb[i] = 0x000000;
+        }
+
+        // Draw the clickable object
+        u32 color = objectPressed ? 0x00FF00 : 0x0000FF;
+        drawBox(objectX, objectY, objectW, objectH, color);
+
+        // Print the score
+        printf("\x1b[1;1HScore: %d", score);
+        printf("\x1b[3;1HTap the blue box to add to the variable.");
+
+        gfxFlushBuffers();
+        gfxSwapBuffers();
+        gspWaitForVBlank();
+    }
+
+    gfxExit();
+    return 0;
+}
